@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>GST Invoice Generator</title>
+
+<style>
+body{
+  font-family: Arial;
+  background:#f4f6f9;
+  padding:20px;
+}
+
+.container{
+  background:white;
+  padding:25px;
+  max-width:1000px;
+  margin:auto;
+  box-shadow:0 0 10px rgba(0,0,0,0.1);
+}
+
+h2,h3{
+  margin:5px 0;
+}
+
+input{
+  padding:5px;
+  width:95%;
+}
+
+table{
+  width:100%;
+  border-collapse:collapse;
+  margin-top:15px;
+}
+
+th,td{
+  border:1px solid #000;
+  padding:8px;
+  text-align:center;
+}
+
+button{
+  padding:8px 15px;
+  margin:5px;
+  cursor:pointer;
+  background:#0d6efd;
+  color:white;
+  border:none;
+}
+
+.total-box{
+  text-align:right;
+  margin-top:20px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>M/S AASIM TRADERS</h2>
+<p>GSTIN: 09APBPA2322M1Z7</p>
+
+<hr>
+
+<label>Client Name:</label>
+<input type="text" id="client"><br><br>
+
+<label>Invoice Date:</label>
+<input type="date" id="date">
+
+<h3 id="invoiceNo"></h3>
+
+<table id="invoiceTable">
+<tr>
+<th>Employee Name</th>
+<th>Days</th>
+<th>Rate</th>
+<th>Amount</th>
+</tr>
+</table>
+
+<button onclick="addRow()">Add Employee</button>
+
+<div class="total-box">
+<p>Taxable Value: ₹ <span id="taxable">0</span></p>
+<p>Service Charge (13%): ₹ <span id="service">0</span></p>
+<p>IGST (18%): ₹ <span id="igst">0</span></p>
+<h3>Grand Total: ₹ <span id="grandTotal">0</span></h3>
+</div>
+
+<button onclick="saveInvoice()">Save to Google Sheet</button>
+<button onclick="window.print()">Print / Save PDF</button>
+
+</div>
+
+<script>
+
+let invoiceNumber = "INV-" + Date.now();
+document.getElementById("invoiceNo").innerText = "Invoice No: " + invoiceNumber;
+document.getElementById("date").valueAsDate = new Date();
+
+function addRow(){
+  let table=document.getElementById("invoiceTable");
+  let row=table.insertRow();
+
+  row.innerHTML=`
+  <td><input type="text"></td>
+  <td><input type="number" onchange="calculate()"></td>
+  <td><input type="number" onchange="calculate()"></td>
+  <td class="amount">0</td>`;
+}
+
+function calculate(){
+  let rows=document.querySelectorAll("#invoiceTable tr");
+  let taxable=0;
+
+  rows.forEach((row,i)=>{
+    if(i==0)return;
+
+    let days=row.cells[1].children[0].value||0;
+    let rate=row.cells[2].children[0].value||0;
+    let amount=days*rate;
+
+    row.cells[3].innerText=amount.toFixed(2);
+    taxable+=parseFloat(amount);
+  });
+
+  let service=taxable*0.13;
+  let igst=(taxable+service)*0.18;
+  let total=taxable+service+igst;
+
+  document.getElementById("taxable").innerText=taxable.toFixed(2);
+  document.getElementById("service").innerText=service.toFixed(2);
+  document.getElementById("igst").innerText=igst.toFixed(2);
+  document.getElementById("grandTotal").innerText=total.toFixed(2);
+}
+
+function saveInvoice(){
+
+  let client=document.getElementById("client").value;
+  let date=document.getElementById("date").value;
+  let taxable=document.getElementById("taxable").innerText;
+  let service=document.getElementById("service").innerText;
+  let igst=document.getElementById("igst").innerText;
+  let total=document.getElementById("grandTotal").innerText;
+
+  fetch("https://script.google.com/macros/s/AKfycbzSkR01iHJ20QJgae917l3fGuR8OlUHK6pET0uBj_yEJm_UCLuhmWYtxv_Xuz4k1dgInA/exec",{
+    method:"POST",
+    body:JSON.stringify({
+      invoiceNo:invoiceNumber,
+      date:date,
+      client:client,
+      employee:"Multiple",
+      days:"Multiple",
+      rate:"Multiple",
+      amount:"Multiple",
+      taxable:taxable,
+      serviceCharge:service,
+      igst:igst,
+      total:total
+    })
+  })
+  .then(res=>alert("Invoice Saved Successfully"))
+  .catch(err=>alert("Error Saving Invoice"));
+
+}
+
+</script>
+
+</body>
+</html>
