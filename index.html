@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>GST Invoice Generator</title>
+<title>Professional GST Invoice</title>
 
 <style>
 body{
@@ -11,21 +11,23 @@ body{
   padding:20px;
 }
 
-.container{
-  background:white;
-  padding:25px;
+.invoice-box{
+  background:#fff;
+  padding:30px;
   max-width:1000px;
   margin:auto;
-  box-shadow:0 0 10px rgba(0,0,0,0.1);
+  border:1px solid #000;
 }
 
-h2,h3{
-  margin:5px 0;
+.header{
+  display:flex;
+  justify-content:space-between;
 }
 
-input{
+input, textarea{
+  width:100%;
   padding:5px;
-  width:95%;
+  margin:3px 0;
 }
 
 table{
@@ -40,57 +42,92 @@ th,td{
   text-align:center;
 }
 
+.right{
+  text-align:right;
+}
+
 button{
   padding:8px 15px;
   margin:5px;
-  cursor:pointer;
   background:#0d6efd;
   color:white;
   border:none;
+  cursor:pointer;
 }
 
-.total-box{
-  text-align:right;
-  margin-top:20px;
+@media print{
+  button{display:none;}
+  body{background:white;}
 }
 </style>
 </head>
 
 <body>
 
-<div class="container">
+<div class="invoice-box">
 
+<div class="header">
+<div>
 <h2>M/S AASIM TRADERS</h2>
 <p>GSTIN: 09APBPA2322M1Z7</p>
+<p>Mob: 9808934038</p>
+</div>
+
+<div>
+<label>Invoice No:</label>
+<input type="text" id="invoiceNo">
+
+<label>Date:</label>
+<input type="date" id="date">
+</div>
+</div>
 
 <hr>
 
-<label>Client Name:</label>
-<input type="text" id="client"><br><br>
-
-<label>Invoice Date:</label>
-<input type="date" id="date">
-
-<h3 id="invoiceNo"></h3>
+<label>BILL TO:</label>
+<textarea id="billTo" rows="4"></textarea>
 
 <table id="invoiceTable">
 <tr>
-<th>Employee Name</th>
+<th>Particular</th>
 <th>Days</th>
 <th>Rate</th>
 <th>Amount</th>
 </tr>
+<tr>
+<td><textarea id="particular">Manpower Outsourcing Services - Minimum wage - Highly Skilled; Graduate; IT-Technical</textarea></td>
+<td><input type="number" id="days" onchange="calculate()"></td>
+<td><input type="number" id="rate" onchange="calculate()"></td>
+<td id="amount">0</td>
+</tr>
 </table>
 
-<button onclick="addRow()">Add Employee</button>
-
-<div class="total-box">
+<div class="right">
 <p>Taxable Value: ₹ <span id="taxable">0</span></p>
-<p>Service Charge (13%): ₹ <span id="service">0</span></p>
-<p>IGST (18%): ₹ <span id="igst">0</span></p>
+
+<p>
+Service Charge (%):
+<input type="number" id="servicePercent" value="13" onchange="calculate()" style="width:60px;">
+₹ <span id="serviceAmount">0</span>
+</p>
+
+<p>IGST @18%: ₹ <span id="igst">0</span></p>
+<p>Round Off: ₹ <span id="roundoff">0</span></p>
+
 <h3>Grand Total: ₹ <span id="grandTotal">0</span></h3>
 </div>
 
+<hr>
+
+<h4>Bank Details:</h4>
+<p>Bank Name: State Bank of India</p>
+<p>A/c No: 36702428965</p>
+<p>IFSC: SBIN0010523</p>
+
+<br><br>
+<p>Authorised Signature</p>
+
+<br>
 <button onclick="saveInvoice()">Save to Google Sheet</button>
 <button onclick="window.print()">Print / Save PDF</button>
 
@@ -98,75 +135,75 @@ button{
 
 <script>
 
-let invoiceNumber = "INV-" + Date.now();
-document.getElementById("invoiceNo").innerText = "Invoice No: " + invoiceNumber;
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzOKgqx_1L3apL9pK7aZdx5l2NQH3Uf7Qmkj1FTh6j0ZZ9l5UoWKL7eZDjlxshTwcGAnA/exec";
+
 document.getElementById("date").valueAsDate = new Date();
 
-function addRow(){
-  let table=document.getElementById("invoiceTable");
-  let row=table.insertRow();
+function fetchLastSerial(){
+  fetch(SCRIPT_URL)
+  .then(res => res.text())
+  .then(serial => {
+    let nextSerial = parseInt(serial || 0) + 1;
+    generateInvoiceNumber(nextSerial);
+  })
+  .catch(()=>generateInvoiceNumber(1));
+}
 
-  row.innerHTML=`
-  <td><input type="text"></td>
-  <td><input type="number" onchange="calculate()"></td>
-  <td><input type="number" onchange="calculate()"></td>
-  <td class="amount">0</td>`;
+function generateInvoiceNumber(serial){
+  let now = new Date();
+  let month = now.toLocaleString('default', { month: 'short' });
+  let year = now.getFullYear();
+  document.getElementById("invoiceNo").value =
+    `${month}/${year}-${serial}`;
 }
 
 function calculate(){
-  let rows=document.querySelectorAll("#invoiceTable tr");
-  let taxable=0;
+  let days = parseFloat(document.getElementById("days").value) || 0;
+  let rate = parseFloat(document.getElementById("rate").value) || 0;
 
-  rows.forEach((row,i)=>{
-    if(i==0)return;
+  let taxable = days * rate;
+  document.getElementById("amount").innerText = taxable.toFixed(2);
+  document.getElementById("taxable").innerText = taxable.toFixed(2);
 
-    let days=row.cells[1].children[0].value||0;
-    let rate=row.cells[2].children[0].value||0;
-    let amount=days*rate;
+  let servicePercent = parseFloat(document.getElementById("servicePercent").value) || 0;
+  let service = taxable * (servicePercent / 100);
+  document.getElementById("serviceAmount").innerText = service.toFixed(2);
 
-    row.cells[3].innerText=amount.toFixed(2);
-    taxable+=parseFloat(amount);
-  });
+  let igst = (taxable + service) * 0.18;
+  document.getElementById("igst").innerText = igst.toFixed(2);
 
-  let service=taxable*0.13;
-  let igst=(taxable+service)*0.18;
-  let total=taxable+service+igst;
+  let total = taxable + service + igst;
+  let rounded = Math.round(total);
+  let roundoff = rounded - total;
 
-  document.getElementById("taxable").innerText=taxable.toFixed(2);
-  document.getElementById("service").innerText=service.toFixed(2);
-  document.getElementById("igst").innerText=igst.toFixed(2);
-  document.getElementById("grandTotal").innerText=total.toFixed(2);
+  document.getElementById("roundoff").innerText = roundoff.toFixed(2);
+  document.getElementById("grandTotal").innerText = rounded.toFixed(2);
 }
 
 function saveInvoice(){
 
-  let client=document.getElementById("client").value;
-  let date=document.getElementById("date").value;
-  let taxable=document.getElementById("taxable").innerText;
-  let service=document.getElementById("service").innerText;
-  let igst=document.getElementById("igst").innerText;
-  let total=document.getElementById("grandTotal").innerText;
+  let data = {
+    invoiceNo: document.getElementById("invoiceNo").value,
+    date: document.getElementById("date").value,
+    client: document.getElementById("billTo").value,
+    particular: document.getElementById("particular").value,
+    days: document.getElementById("days").value,
+    rate: document.getElementById("rate").value,
+    taxable: document.getElementById("taxable").innerText,
+    serviceCharge: document.getElementById("serviceAmount").innerText,
+    igst: document.getElementById("igst").innerText,
+    total: document.getElementById("grandTotal").innerText
+  };
 
-  fetch("https://script.google.com/macros/s/AKfycbzSkR01iHJ20QJgae917l3fGuR8OlUHK6pET0uBj_yEJm_UCLuhmWYtxv_Xuz4k1dgInA/exec",{
+  fetch(SCRIPT_URL,{
     method:"POST",
-    body:JSON.stringify({
-      invoiceNo:invoiceNumber,
-      date:date,
-      client:client,
-      employee:"Multiple",
-      days:"Multiple",
-      rate:"Multiple",
-      amount:"Multiple",
-      taxable:taxable,
-      serviceCharge:service,
-      igst:igst,
-      total:total
-    })
+    body:JSON.stringify(data)
   })
-  .then(res=>alert("Invoice Saved Successfully"))
-  .catch(err=>alert("Error Saving Invoice"));
-
+  .then(()=>alert("Invoice Saved Successfully"))
+  .catch(()=>alert("Error Saving Invoice"));
 }
+
+fetchLastSerial();
 
 </script>
 
